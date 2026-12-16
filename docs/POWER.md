@@ -1,5 +1,34 @@
 # Power — Han's AI Box
 
+## VERIFIED ON HARDWARE — the onboard LDO is enough
+
+Alex wired a single 18650 **straight to the Super Mini's 5V pin** and the box runs.
+That supersedes the "external 3.3 V rail mandatory" conclusion below, and the reason
+is worth recording because two different arguments are easy to conflate:
+
+- **Dropout.** The AMS1117 warning below is about an *external AMS1117 module*
+  (~1.2 V dropout). The Super Mini's own LDO is a low-dropout part
+  (ME6211-class, ~100–250 mV), so a cell at 4.2 → 3.4 V stays in regulation for
+  almost the entire discharge curve. The dropout argument was never about the
+  onboard regulator — powering 5V from the cell is fine.
+- **Current.** This is the real remaining risk and it is unchanged. The onboard
+  LDO is rated ~500 mA, and a WiFi TX burst plus a speaker transient plus the
+  backlight can approach that. It will not appear in an idle bench test.
+
+So power it from the cell as built, but keep the **1000 µF bulk cap on 3V3**, and
+treat a reset or a display glitch during a loud answer at low charge as the first
+symptom of a current problem rather than a mysterious bug.
+
+**Still mandatory — safety, not performance:** a TP4056 (or equivalent) with a
+protection circuit between the cell and the board. Do not charge through the
+ESP32, and do not run a bare unprotected 18650. Over-discharge and a short are
+the two failure modes here that are dangerous rather than merely annoying.
+
+> Battery sense: the divider must tap the **cell side**, so the firmware reads
+> 3.4–4.2 V. A reading near 4.8–5.0 V means the sense wire is on the USB rail
+> instead, which is what this box reported before the battery was fitted. The
+> gauge deliberately refuses to draw a value outside 2.5–4.6 V for that reason.
+
 ## The regulator problem (read this first)
 
 You listed "3.3 V regulate converter" without a part number. **Which one you have

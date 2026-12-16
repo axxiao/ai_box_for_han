@@ -50,9 +50,12 @@ be out of regulation for the entire discharge curve.
 You need a **buck-boost** module (or a low-dropout LDO like an AP2112K). This is the
 single most likely thing to waste your weekend — see `docs/POWER.md`.
 
-> Also: the Super Mini's onboard LDO is only **500 mA**. WiFi TX plus speaker
-> transients will exceed that. Feed your external regulator into the **3V3 pin**,
-> and never power from USB and the battery at the same time.
+> **Update after testing on the real board:** a 18650 wired straight to the Super
+> Mini's **5V pin works** — its onboard LDO is a low-dropout part, so the dropout
+> argument above applies only to an *external AMS1117*, not to the board's own
+> regulator. The **current** headroom (~500 mA) is the risk that remains: keep the
+> 1000 µF bulk cap, and put a protection/charge board (TP4056) between the cell and
+> the board. See the top of `docs/POWER.md`.
 
 ---
 
