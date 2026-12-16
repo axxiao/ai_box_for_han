@@ -92,10 +92,18 @@ audio:
   lead_s: 0.40
 
 llm:
-  # `hermes` shells out to the real `han` profile (kid-friendly system prompt,
-  # no terminal, 40-turn cap). There is no local model server on this box yet,
-  # so this is the working path; switch to `openai` pointing at llama.cpp/Ollama
-  # on the planned M5 mini for lower latency and full locality.
+  # ⚠️ EGRESS WARNING — this block is the one thing in the whole design that
+  # sends Han's words to a third party. `hermes` here is the `han` profile,
+  # which runs deepseek/deepseek-v4.1-flash via https://openrouter.ai. Every
+  # utterance (plus the last six turns and the system prompt) leaves the house
+  # as text. The AUDIO never does - Whisper and Piper are both local.
+  #
+  # So: local ear, local mouth, cloud brain. Do not describe this build as
+  # "nothing leaves the LAN" without that qualifier; README.md has the table.
+  #
+  # To make it genuinely local: backend: openai, base_url pointing at
+  # llama.cpp/Ollama on the planned M5 mini (48 GB). Then the only egress left
+  # is web search, which is a deliberate exception.
   backend: hermes
   binary: hermes
   profile: han

@@ -10,12 +10,19 @@ framebuffer alone. It is a **thin client**.
 │  ESP32-C3       │   PCM16 @ 16 kHz      │  Whisper STT                 │
 │                 │   + JSON control      │  Hermes profile "han"        │
 │  - I2S capture  │                       │  Piper TTS                   │
-│  - SDM playback │                       │  (all local, nothing leaves  │
-│  - face render  │                       │   your LAN)                  │
+│  - SDM playback │                       │  (STT + TTS are local;       │
+│  - face render  │                       │   the LLM is NOT - see below)│
 └─────────────────┘                       └──────────────────────────────┘
 ```
 
-Audio never leaves the LAN. This matches the family's local/offline preference.
+**Audio never leaves the LAN** — that part is exactly true, and it is the property worth
+protecting: raw speech is captured, transcribed and answered on this subnet. What does
+*not* stay local is the **text**. Once Whisper turns the audio into words, `hermes` sends
+that text (plus the last six turns and the system prompt) to **OpenRouter → DeepSeek** to
+produce the answer, and web searches go to Brave/Tavily. So the correct summary is
+**local ear, local mouth, cloud brain** — see "What actually leaves the house" in the
+README for the full table. Making the local/offline claim genuinely true requires
+`llm.backend` pointed at a local model.
 
 ---
 

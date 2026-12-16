@@ -12,15 +12,58 @@ Everything runs on the home LAN. No cloud, no accounts, no data leaving the hous
         │  ESP32-C3 Super Mini     │  PCM16  │  Whisper  →  Hermes        │
         │  ├ I2S mic   (INMP441)   │  16 kHz │  profile "han"  → Piper    │
         │  ├ SDM audio (→ 8002A)   │         │                            │
-        │  ├ 1.69" 240x280 display │         │  all local, nothing leaves │
-        │  ├ CST816S touch         │         │  the LAN                   │
-        │  └ 18650 + TP4056        │         └────────────────────────────┘
-        └──────────────────────────┘
+        │  ├ 1.69" 240x280 display │         │  Whisper + Piper: local    │
+        │  ├ CST816S touch         │         │  Hermes LLM: CLOUD ⚠️      │
+        │  └ 18650 + TP4056        │         └────────────┬───────────────┘
+        └──────────────────────────┘                      │
+                                                          ▼
+                                            openrouter.ai → DeepSeek
+                                            (+ Brave/Tavily for search)
 ```
 
 **The box is a thin client.** The ESP32-C3 has 400 KB of SRAM and a single 160 MHz
 core — it cannot run speech recognition or a language model, and it does not try.
 It captures audio, streams it, plays back the reply, and animates a face.
+
+### What actually leaves the house
+
+An earlier version of this README said "all local, nothing leaves the LAN". **That was
+wrong**, and it is worth being precise about because a privacy claim is only useful if
+it is true.
+
+**The audio never leaves. The words do.**
+
+| Step | Runs where | Leaves the LAN? |
+|---|---|---|
+| Mic → PCM | ESP32 | No |
+| PCM transport | WebSocket over the LAN | No — same subnet only |
+| Speech-to-text | Whisper, local CPU | **No** |
+| Turning text into an answer | `hermes` → **OpenRouter → DeepSeek** | ⚠️ **Yes — every utterance** |
+| Web search | OpenRouter's Brave/Tavily | ⚠️ **Yes — the search query** |
+| Answer → speech | Piper, local | No |
+| Clock | server, no NTP | No |
+| Transcript log | server disk, `0600` | No |
+
+Three things follow, and none of them should be buried:
+
+1. **Every question Han asks is processed by a third party.** Whisper is local, so the
+   raw audio stays home — but the resulting text, the last six turns of conversation,
+   and the system prompt are all sent to OpenRouter to be answered. That is a cloud
+   brain behind a local ear and a local mouth.
+2. **The system prompt sends his name and age.** It opens with *"You are Tuobi … who
+   lives inside Han's little AI box. Han is 10 years old."* — which contradicts the very
+   same prompt's rule that search queries must never contain his name or age. Search
+   queries are indeed clean; the prompt itself is not. If that matters, replacing "Han"
+   with "a ten-year-old" removes it, at the cost of Tuobi speaking to him by name.
+3. **Transparency beats a slogan.** "Local where it matters, cloud where it does not"
+   is the honest description. The parts that keep the house private — no NTP, no
+   telemetry, audio never on the wire, transcripts never in `~/family-vault` — are real
+   and still true.
+
+**The way to make the claim actually true** is a local model. `llm.backend` is already a
+single switch (`hermes` → `openai` pointed at llama.cpp or Ollama on the planned M5
+mini); at that point the whole path is genuine, and the only remaining egress is search,
+which is a deliberate exception Alex approved.
 
 ---
 
@@ -166,7 +209,7 @@ anything dimensional.
 | **Two volume controls, deliberately** | The 8002A's pot is exposed and Han turns it directly; the firmware also applies a digital volume. They are in series and the firmware cannot read the knob — so the on-screen percentage is only half the truth, and a knob at zero means silent while the screen says otherwise. Set the pot ~70% at assembly for clipping headroom and treat it as a master trim |
 | **Persistent control strip, not hidden gestures** | Hidden gestures are bad for a child. Han should be able to *see* what he can press; the gestures are accelerators for Alex |
 | **Captive portal, not an on-screen keyboard** | A 240 × 280 screen cannot host a usable QWERTY keyboard. Phone-based setup is better for everyone |
-| **Server sends the time, no NTP** | An NTP call would leak the household's IP and wake pattern to a third party, which defeats a fully local build. The server hands over the clock on connect |
+| **Server sends the time, no NTP** | An NTP call would leak the household's IP and wake pattern to a third party. The server hands over the clock on connect. Note this is only one egress out of several — the LLM itself is cloud, see "What actually leaves the house" above |
 
 ---
 
