@@ -58,8 +58,8 @@ Print the two parts. Before wiring anything:
 - [ ] The 18650 slides into the bay from the back and stops against the rib
 - [ ] The back plate screws down onto all four bosses with M2.5 x 10 mm
 
-If the cell does not fit, your cell is a different length — `CELL_L` at the top of
-`cad/build_enclosure.py` is the knob.
+If the cell does not fit, your cell is a different length — the battery bay is the
+18.5 × 70 mm cylinder in `cad/ai_box.FCStd`; adjust that feature.
 
 ### 2. Power path — on the bench, no MCU
 

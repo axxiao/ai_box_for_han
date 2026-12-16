@@ -162,7 +162,7 @@ anything dimensional.
 | **Banded rendering, no full framebuffer** | 240×280 RGB565 is 134 KB — a third of the C3's SRAM. The firmware renders in 240×40 strips (19 KB) |
 | **All 13 GPIOs used** | There is no spare pin. Every "nice to have" in `BOM.md` costs a pin |
 | **Mic on the top wall** | Omnidirectional MEMS mic; top placement maximises distance from the speaker and reduces feedback |
-| **No ears** | Han is 10. The cutesy rabbit ears were cut — one flag in `build_enclosure.py` restores them |
+| **No ears** | Han is 10. The cutesy rabbit ears were cut, and the FreeCAD redraw has none either |
 | **Touchscreen is the volume control** | The 8002A's volume pot is sealed inside the enclosure. Once the back plate is on there is no other way to change volume — so the touch interface is not a luxury, it is the only control the device has |
 | **Persistent control strip, not hidden gestures** | Hidden gestures are bad for a child. Han should be able to *see* what he can press; the gestures are accelerators for Alex |
 | **Captive portal, not an on-screen keyboard** | A 240 × 280 screen cannot host a usable QWERTY keyboard. Phone-based setup is better for everyone |
@@ -240,10 +240,10 @@ Full detail in `docs/TOUCH.md`; live mockups in `ui/touch_ui.html`.
   proves the C++ is internally consistent, *not* that the library APIs match.
   `firmware/README.md` §7 lists ~15 specific things to check. The bring-up tests below
   are separate minimal projects and do **not** prove the main firmware builds
-- `cad/han_ai_box.scad` is a **hand-written mirror** of the Python builder and has not
-  been opened in OpenSCAD. I downloaded OpenSCAD to render it, but executing a downloaded
-  binary needs your consent and did not get it. The Python is the source of truth.
-  (The FreeCAD macro, by contrast, *has* been run — see above.)
+- `cad/ai_box.FCStd` has **not been tessellated or sliced** since Alex redrew it. Its
+  dimensions are read from the feature parameters; printability, wall thickness and
+  whether the halves close are all unproven. The retired Python builder's verification
+  does not carry over.
 - The server's real **LLM and Whisper** backends are wired and unit-constructed but not
   executed — Whisper's `base.pt` is cached but the package is not installed. **Piper is
   now installed and has been run** (`.venv-tts`), so that backend's approach is proven,
