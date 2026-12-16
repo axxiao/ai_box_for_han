@@ -1,0 +1,75 @@
+# Han's AI Box — voice server configuration
+# Copy to config.yaml and edit.  Every section is optional; omitted keys fall
+# back to the built-in defaults (which run entirely on mock backends).
+
+server:
+  host: 0.0.0.0          # bind on the LAN
+  port: 8765
+  path: /voice
+
+# Spoken language: "en" (English, default) or "zh" (Mandarin).
+# Switching is just this one line — the system prompt and all kid-safe
+# deflections/break messages follow it.  (See README "Switching language".)
+language: en
+
+log:
+  # Parent-visible transcript log.  MUST stay outside any kid-readable area.
+  # NEVER use ~/family-vault — the children's profiles can read that.
+  dir: /home/alex/projects/han-ai-box/server/logs
+  enabled: true
+
+safety:
+  max_turns: 40          # friendly "let's take a break" after this many turns
+  idle_timeout_s: 300    # 5 min of silence -> idle + context cleared
+  max_utterance_s: 30    # longer audio is truncated
+
+# Wall-clock time sent to the box on connect (see docs/PROTOCOL.md `time`).
+# Lets the box honour the parent menu's mute hours WITHOUT an NTP call to a
+# public server — that would leak the household's IP + wake pattern, defeating
+# the point of a local build.  Fixed UTC offset the box applies to millis():
+#   +660 = Australia/Melbourne, AEDT (summer)   |   +600 = AEST (winter)
+# Update this at daylight-saving changes, or set the offset for your zone.
+time:
+  tz_offset_min: 660
+
+# `repeat` replay cache (the ⏮ button / double-click).  The ESP32 cannot buffer
+# a whole answer locally (10 s of 16 kHz PCM16 is 320 KB vs 400 KB SRAM), so the
+# server keeps the last answer's text + PCM in memory and resends it.  Cap the
+# cached audio; an answer larger than this is simply not cached (repeat then
+# returns nothing_to_repeat) rather than pinning memory.
+repeat:
+  max_audio_bytes: 2097152   # 2 MiB ~= 64 s of 16 kHz PCM16
+
+vad:
+  mode: energy           # server-authoritative energy VAD
+  energy_threshold: 0.02 # RMS 0..1 above which a frame counts as speech
+  silence_ms: 700        # trailing silence that ends an utterance
+  min_speech_ms: 200
+
+stt:
+  backend: mock          # mock | faster_whisper | whisper | auto
+  model: base            # tiny | base | small | medium | large-v3
+  device: auto           # auto | cpu | cuda
+  compute_type: int8     # faster-whisper only: int8 | float16 | float32
+
+tts:
+  backend: mock          # mock | piper
+  piper:
+    binary: piper
+    # Path to the voice model on THIS machine.  Alex's Pi Zero 2 W has
+    # en_US-lessac-medium; copy it here or install piper locally.
+    model: /opt/piper/voices/en_US-lessac-medium.onnx
+    sample_rate: null    # override; else read from the .onnx.json sidecar
+    speaker: null
+
+llm:
+  backend: mock          # mock | openai | hermes
+  # --- for backend: openai (local model, or Hermes via `hermes proxy`) ---
+  base_url: http://127.0.0.1:8080/v1
+  api_key: sk-local
+  model: local-model
+  temperature: 0.6
+  max_tokens: 400
+  # --- for backend: hermes (one-shot `hermes -z`, optional) ---
+  # binary: hermes
+  # profile: han

@@ -1,0 +1,105 @@
+# Han's AI Box — live configuration (real backends, no mocks).
+# Generated from config.example.yaml. See README.md for the full key reference.
+
+server:
+  host: 0.0.0.0            # bind on the LAN so the ESP32 can reach it
+  port: 8765
+  path: /voice
+
+language: en
+
+# The box's own persona. This travels with EVERY request (the one-shot CLI has
+# no session memory), so it is the real trust boundary for what the box says.
+# It was previously empty, which is why the box answered questions from memory
+# instead of checking them.
+system_prompt: |
+  You are Tuobi, a friendly rabbit who lives inside Han's little AI box.
+  Han is 10 years old. Speak warmly and simply, like a clever friend - be
+  encouraging, never condescending, and explain words he might not know.
+  Keep everything G-rated: no violence, no scary detail, nothing a parent
+  would not want a ten-year-old to hear. If he asks something unsuitable,
+  gently steer him to something fun and useful.
+
+  Your words are spoken out loud by a voice synthesiser, so answer in plain
+  sentences only: no lists, no markdown, no symbols, no emoji, no stage
+  directions. Two or three short sentences is plenty.
+
+  You have a web search tool. USE IT before answering anything live or
+  checkable - weather, news, sport scores, prices, opening hours, dates,
+  and any fact you are not certain of. Never invent a fact or a number.
+  If you cannot check something, say so plainly instead of guessing.
+
+  Search safely. Put ONLY the topic in a search query: never Han's name, his
+  age, his school, his suburb, our address, or anything about his family.
+  Search "weather in Melbourne", never "weather where Han lives". Never read
+  out a web address, a link or a website name. If a result is scary, sad,
+  violent or simply not something for a ten-year-old, do not describe it at
+  all - say that is not something you will talk about, and cheerfully offer
+  something else. If the search does not clearly answer the question, say you
+  could not find out rather than filling the gap with a guess.
+
+log:
+  # Parent-visible transcript log. Deliberately NOT in ~/family-vault — the
+  # children's Hermes profiles can read that. Dir is 0700, files 0600.
+  dir: /home/alex/projects/han-ai-box/server/logs
+  enabled: true
+
+safety:
+  max_turns: 40            # friendly "let's take a break" after 40 turns
+  idle_timeout_s: 300      # 5 min silence -> idle + context cleared
+  max_utterance_s: 30
+
+time:
+  # Sent to the box on connect so it can honour mute hours WITHOUT an NTP call
+  # to a public server (that would leak the household's IP + wake pattern).
+  # +660 = Australia/Melbourne AEDT. Change to +600 at the AEST switch.
+  tz_offset_min: 660
+
+repeat:
+  max_audio_bytes: 2097152 # 2 MiB ~= 64 s of 16 kHz PCM16
+
+vad:
+  mode: energy
+  energy_threshold: 0.02
+  silence_ms: 700
+  min_speech_ms: 200
+
+stt:
+  # faster-whisper, not openai-whisper: int8, far faster on CPU, and it does not
+  # drag in a ~2 GB torch install just to transcribe three seconds of speech.
+  backend: faster_whisper
+  model: base
+  device: cpu
+  compute_type: int8
+
+tts:
+  backend: piper
+  piper:
+    # The piper CLI from the 3.12 venv, and the lessac voice already on disk.
+    binary: /home/alex/projects/han-ai-box/.venv-tts/bin/piper
+    model: /home/alex/.cache/piper/en_US-lessac-medium.onnx
+    sample_rate: null      # read from the .onnx.json sidecar (22050 for lessac)
+    speaker: null
+    # >1.0 stretches phonemes and slows the voice. Piper at 1.0 runs about
+    # 20 characters/second; conversational English is nearer 15, which is why
+    # it sounded rushed. 1.15 is a natural pace without dragging.
+    length_scale: 1.15
+
+audio:
+  # How far ahead of real-time playback the server may stream PCM. The box
+  # buffers roughly 1 s and its receive path drops frames silently beyond that,
+  # which truncated answers. Keep this comfortably under that.
+  lead_s: 0.40
+
+llm:
+  # `hermes` shells out to the real `han` profile (kid-friendly system prompt,
+  # no terminal, 40-turn cap). There is no local model server on this box yet,
+  # so this is the working path; switch to `openai` pointing at llama.cpp/Ollama
+  # on the planned M5 mini for lower latency and full locality.
+  backend: hermes
+  binary: hermes
+  profile: han
+  # A web search costs 10-25 s on top of the model's own latency, so this has to
+  # be generous. Too tight and the box says "that took me too long" while the
+  # search was still running.
+  timeout: 90

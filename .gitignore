@@ -1,0 +1,38 @@
+# ---------------------------------------------------------------------------
+# PRIVATE - never publish these.
+#
+# server/logs/ holds the parent-visible transcript log: every question Han has
+# actually asked this box, and every answer. It is 0600 on disk and deliberately
+# kept out of ~/family-vault for the same reason. This repo is PUBLIC.
+# ---------------------------------------------------------------------------
+server/logs/
+logs/
+*.jsonl
+*.wav
+
+# ---------------------------------------------------------------------------
+# Python
+# ---------------------------------------------------------------------------
+__pycache__/
+*.py[cod]
+.venv/
+.venv-*/
+*.egg-info/
+
+# ---------------------------------------------------------------------------
+# PlatformIO / ESP-IDF build output (hundreds of MB, fully regenerable)
+# ---------------------------------------------------------------------------
+.pio/
+firmware/.pio/
+firmware/.vscode/
+
+# ---------------------------------------------------------------------------
+# Local / editor / OS cruft
+# ---------------------------------------------------------------------------
+.DS_Store
+*.FCBak
+*.log
+config.local.yaml
+
+# macOS AppleDouble stubs
+._*

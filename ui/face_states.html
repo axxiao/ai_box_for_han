@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Han's AI Box — face states</title>
+<style>
+  :root { --ink:#e8eef6; --dim:#8b98a8; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 28px 32px 40px;
+    background: #14171c; color: var(--ink);
+    font: 14px/1.5 -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  h1 { font-size: 19px; font-weight: 600; margin: 0 0 4px; letter-spacing: .2px; }
+  p.sub { color: var(--dim); margin: 0 0 26px; font-size: 13px; }
+  .row { display: flex; gap: 22px; flex-wrap: wrap; align-items: flex-start; }
+  .card { text-align: center; }
+  canvas {
+    display: block; border-radius: 22px;
+    box-shadow: 0 6px 26px rgba(0,0,0,.55), 0 0 0 1px rgba(255,255,255,.07);
+    image-rendering: auto;
+  }
+  .cap { margin-top: 10px; font-size: 12.5px; color: var(--dim); letter-spacing: .3px; }
+  .cap b { color: var(--ink); font-weight: 600; display: block; font-size: 13px; }
+  .spec {
+    margin-top: 30px; padding-top: 18px; border-top: 1px solid #262b33;
+    color: var(--dim); font-size: 12.5px; max-width: 900px;
+  }
+  code { color: #a8d5c8; font-family: ui-monospace, Menlo, monospace; font-size: 12px; }
+</style>
+</head>
+<body>
+
+<h1>Han's AI Box — on-device face</h1>
+<p class="sub">240 × 280 RGB565, ST7789V2. Drawn with primitives only — no bitmaps — so the
+firmware renders it into a 240 × 40 band sprite (19.2 KB) instead of a full framebuffer.</p>
+
+<div class="row" id="row"></div>
+
+<div class="spec">
+  <b>Firmware mapping:</b> each canvas below is one value of the
+  <code>{"type":"state"}</code> message. The mouth in <i>speaking</i> is driven by
+  <code>{"type":"level","value":0.0-1.0}</code> at ~20 Hz. Nothing here needs a
+  GPU — it is arcs, circles and rounded rects.
+</div>
+
+<script>
+const W = 240, H = 280, R = 22;
+
+const PAL = {
+  idle:      { bg:'#0e1420', eye:'#cfe9ff', ear:'#8fb8d8', glow:'#2c4a66' },
+  listening: { bg:'#101a12', eye:'#eaffe8', ear:'#9fdc9a', glow:'#2f5c33' },
+  thinking:  { bg:'#151020', eye:'#e6d9ff', ear:'#b39ce0', glow:'#3b2f57' },
+  speaking:  { bg:'#1a1208', eye:'#ffe9c2', ear:'#f0c070', glow:'#5a3f18' },
+  error:     { bg:'#1c0f12', eye:'#ffc9c9', ear:'#d98a8a', glow:'#5c2626' },
+};
+
+const STATES = [
+  ['idle',      'idle',      'blinks, breathes'],
+  ['listening', 'listening', 'ears up, eyes wide'],
+  ['thinking',  'thinking',  'eyes up, dots'],
+  ['speaking',  'speaking',  'mouth from level'],
+  ['error',     'error',     'droopy, sad mouth'],
+];
+
+const row = document.getElementById('row');
+const cards = STATES.map(([key, title, note]) => {
+  const card = document.createElement('div');
+  card.className = 'card';
+  const c = document.createElement('canvas');
+  c.width = W; c.height = H;
+  const cap = document.createElement('div');
+  cap.className = 'cap';
+  cap.innerHTML = `<b>${title}</b>${note}`;
+  card.appendChild(c); card.appendChild(cap);
+  row.appendChild(card);
+  return { key, ctx: c.getContext('2d') };
+});
+
+const rr = (ctx, x, y, w, h, r) => {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+};
+
+function drawEar(ctx, cx, cy, w, h, tilt, col) {
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.rotate(tilt);
+  ctx.fillStyle = col;
+  ctx.beginPath();
+  ctx.ellipse(0, -h / 2, w / 2, h / 2, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,.22)';
+  ctx.beginPath();
+  ctx.ellipse(0, -h / 2, w / 4.2, h / 2.6, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawEye(ctx, cx, cy, rx, ry, lid, look, col) {
+  ctx.save();
+  ctx.beginPath();
+  ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+  ctx.clip();
+  ctx.fillStyle = col;
+  ctx.fillRect(cx - rx, cy - ry, rx * 2, ry * 2);
+  // pupil
+  ctx.fillStyle = '#10161f';
+  ctx.beginPath();
+  ctx.ellipse(cx + look[0] * rx * 0.34, cy + look[1] * ry * 0.30,
+              rx * 0.46, ry * 0.50, 0, 0, Math.PI * 2);
+  ctx.fill();
+  // highlight
+  ctx.fillStyle = 'rgba(255,255,255,.9)';
+  ctx.beginPath();
+  ctx.ellipse(cx + look[0] * rx * 0.34 - rx * 0.16, cy + look[1] * ry * 0.30 - ry * 0.22,
+              rx * 0.15, ry * 0.14, 0, 0, Math.PI * 2);
+  ctx.fill();
+  // lid
+  if (lid > 0.001) {
+    ctx.fillStyle = PAL.__cur.bg;
+    ctx.fillRect(cx - rx, cy - ry, rx * 2, ry * 2 * lid);
+  }
+  ctx.restore();
+}
+
+function draw(t, s) {
+  const { key, ctx } = s;
+  const p = PAL[key];
+  PAL.__cur = p;
+  const breathe = Math.sin(t * 1.1) * 2.2;
+
+  ctx.clearRect(0, 0, W, H);
+  // panel
+  rr(ctx, 0, 0, W, H, R); ctx.fillStyle = p.bg; ctx.fill();
+  // inner glow
+  const g = ctx.createRadialGradient(W/2, H*0.52, 8, W/2, H*0.52, W*0.78);
+  g.addColorStop(0, p.glow); g.addColorStop(1, 'rgba(0,0,0,0)');
+  rr(ctx, 0, 0, W, H, R); ctx.fillStyle = g; ctx.fill();
+
+  ctx.save();
+  rr(ctx, 0, 0, W, H, R); ctx.clip();
+
+  // ---- ears ----
+  let earH = 52, earTilt = 0.20;
+  if (key === 'listening') { earH = 60; earTilt = 0.10; }
+  if (key === 'error')     { earH = 44; earTilt = 0.62; }
+  if (key === 'thinking')  { earTilt = 0.30; }
+  drawEar(ctx, W/2 - 34, 62 + breathe, 30, earH, -earTilt, p.ear);
+  drawEar(ctx, W/2 + 34, 62 + breathe, 30, earH,  earTilt, p.ear);
+
+  // ---- eyes ----
+  let rx = 27, ry = 30, lid = 0.12, look = [0, 0];
+  if (key === 'listening') { rx = 30; ry = 34; lid = 0.0; }
+  if (key === 'thinking')  { look = [-0.55, -0.72]; lid = 0.06; }
+  if (key === 'speaking')  { rx = 27; ry = 28; }
+  if (key === 'error')     { rx = 26; ry = 24; lid = 0.30; look = [0, 0.42]; }
+  if (key === 'idle') {
+    // gentle blink every ~3.4 s
+    const ph = (t % 3.4) / 3.4;
+    lid = (ph > 0.94) ? Math.sin((ph - 0.94) / 0.06 * Math.PI) * 0.95 + 0.06 : 0.12;
+  }
+  const ey = 132 + breathe + (key === 'thinking' ? -6 : 0);
+  drawEye(ctx, W/2 - 40, ey, rx, ry, lid, look, p.eye);
+  drawEye(ctx, W/2 + 40, ey, rx, ry, lid, look, p.eye);
+
+  // ---- nose ----
+  ctx.fillStyle = key === 'error' ? '#d98a8a' : '#ff9fae';
+  ctx.beginPath();
+  ctx.moveTo(W/2, 186 + breathe);
+  ctx.lineTo(W/2 + 9, 196 + breathe);
+  ctx.lineTo(W/2 - 9, 196 + breathe);
+  ctx.closePath(); ctx.fill();
+
+  // ---- mouth ----
+  ctx.strokeStyle = p.eye; ctx.lineWidth = 5; ctx.lineCap = 'round';
+  if (key === 'speaking') {
+    const amp = 6 + Math.abs(Math.sin(t * 9.0)) * 16;
+    ctx.beginPath();
+    ctx.ellipse(W/2, 222 + breathe, 20, amp, 0, 0, Math.PI * 2);
+    ctx.fillStyle = p.eye; ctx.fill();
+  } else if (key === 'error') {
+    ctx.beginPath();
+    ctx.arc(W/2, 240 + breathe, 20, Math.PI * 1.15, Math.PI * 1.85);
+    ctx.stroke();
+  } else if (key === 'listening') {
+    ctx.beginPath();
+    ctx.arc(W/2, 214 + breathe, 16, 0.15 * Math.PI, 0.85 * Math.PI);
+    ctx.stroke();
+  } else if (key === 'thinking') {
+    for (let i = 0; i < 3; i++) {
+      const a = 0.35 + 0.3 * Math.abs(Math.sin(t * 3.0 - i * 0.7));
+      ctx.globalAlpha = a;
+      ctx.beginPath();
+      ctx.arc(W/2 - 20 + i * 20, 224 + breathe, 5, 0, Math.PI * 2);
+      ctx.fillStyle = p.eye; ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  } else {
+    ctx.beginPath();
+    ctx.arc(W/2, 208 + breathe, 18, 0.18 * Math.PI, 0.82 * Math.PI);
+    ctx.stroke();
+  }
+
+  // ---- listening: pulsing ring ----
+  if (key === 'listening') {
+    const pulse = (t % 1.6) / 1.6;
+    ctx.globalAlpha = 1 - pulse;
+    ctx.strokeStyle = p.eye; ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(W/2, H/2, 40 + pulse * 62, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+  }
+
+  ctx.restore();
+}
+
+let t0 = performance.now();
+(function loop(now) {
+  const t = (now - t0) / 1000;
+  cards.forEach(s => draw(t, s));
+  requestAnimationFrame(loop);
+})(t0);
+</script>
+</body>
+</html>

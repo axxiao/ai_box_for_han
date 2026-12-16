@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Han's AI Box — touch UI</title>
+<style>
+  body { margin:0; padding:26px 30px 40px; background:#14171c; color:#e8eef6;
+         font:14px/1.5 -apple-system,"Segoe UI",Roboto,sans-serif; }
+  h1 { font-size:19px; font-weight:600; margin:0 0 4px; }
+  p.sub { color:#8b98a8; margin:0 0 24px; font-size:13px; max-width:900px; }
+  .row { display:flex; gap:20px; flex-wrap:wrap; align-items:flex-start; }
+  .card { text-align:center; }
+  canvas { display:block; border-radius:22px;
+           box-shadow:0 6px 26px rgba(0,0,0,.55), 0 0 0 1px rgba(255,255,255,.07); }
+  .cap { margin-top:9px; font-size:12.5px; color:#8b98a8; }
+  .cap b { color:#e8eef6; display:block; font-size:13px; font-weight:600; }
+  .spec { margin-top:28px; padding-top:16px; border-top:1px solid #262b33;
+          color:#8b98a8; font-size:12.5px; max-width:920px; }
+  code { color:#a8d5c8; font-family:ui-monospace,Menlo,monospace; font-size:12px; }
+</style>
+</head>
+<body>
+<h1>Han's AI Box — touch interface</h1>
+<p class="sub">240 × 280. Face in the top 208 px, a persistent 72 px control strip below —
+always visible, because hidden gestures are bad for a child. Gestures are accelerators
+for Alex. All of this is drawn with primitives into the same 240 × 40 band sprite.</p>
+<div class="row" id="row"></div>
+<div class="spec">
+  <b>Gesture engine is in hardware.</b> The CST816S decodes slide up/down/left/right,
+  single click, double click and long press on-chip (<code>reg 0x01</code>). Firmware reads
+  one byte — no swipe detection on the ESP32. Long press must be re-set to 2 s
+  (<code>reg 0xFC</code>, default is 10 s) and double-click enabled (<code>reg 0xEC = 0x01</code>).
+</div>
+
+<script>
+const W=240,H=280,STRIP=72,FACE_H=H-STRIP;
+const row=document.getElementById('row');
+
+const SCREENS=[
+  ['idle','idle','🎤 talk · ⏮ repeat'],
+  ['listening','listening','tap 🎤 to send'],
+  ['speaking','speaking','tap face to interrupt'],
+  ['volume','volume HUD','slide up / down'],
+  ['reading','reading','slide ◀ ▶ to page'],
+  ['menu','parent menu','hold bottom-right 3 s'],
+];
+
+const cards=SCREENS.map(([k,t,c])=>{
+  const card=document.createElement('div'); card.className='card';
+  const cv=document.createElement('canvas'); cv.width=W; cv.height=H;
+  const cap=document.createElement('div'); cap.className='cap';
+  cap.innerHTML=`<b>${t}</b>${c}`;
+  card.appendChild(cv); card.appendChild(cap); row.appendChild(card);
+  return {k, ctx:cv.getContext('2d')};
+});
+
+const rr=(c,x,y,w,h,r)=>{c.beginPath();c.moveTo(x+r,y);c.arcTo(x+w,y,x+w,y+h,r);
+  c.arcTo(x+w,y+h,x,y+h,r);c.arcTo(x,y+h,x,y,r);c.arcTo(x,y,x+w,y,r);c.closePath();};
+
+const PAL={idle:'#0e1420',listening:'#101a12',speaking:'#1a1208',reading:'#101720',
+           menu:'#0b0f16',volume:'#0e1420'};
+const ACC={idle:'#cfe9ff',listening:'#eaffe8',speaking:'#ffe9c2',reading:'#cfe9ff',
+           menu:'#a8d5c8',volume:'#cfe9ff'};
+
+function bg(c,pal){ rr(c,0,0,W,H,22); c.fillStyle=pal; c.fill(); }
+
+function ear(c,cx,cy,w,h,tilt,col){
+  c.save(); c.translate(cx,cy); c.rotate(tilt);
+  c.fillStyle=col; c.beginPath(); c.ellipse(0,-h/2,w/2,h/2,0,0,Math.PI*2); c.fill();
+  c.fillStyle='rgba(255,255,255,.20)';
+  c.beginPath(); c.ellipse(0,-h/2,w/4.2,h/2.6,0,0,Math.PI*2); c.fill();
+  c.restore();
+}
+
+function eye(c,cx,cy,rx,ry,lid,look,col){
+  c.save(); c.beginPath(); c.ellipse(cx,cy,rx,ry,0,0,Math.PI*2); c.clip();
+  c.fillStyle=col; c.fillRect(cx-rx,cy-ry,rx*2,ry*2);
+  c.fillStyle='#10161f';
+  c.beginPath(); c.ellipse(cx+look[0]*rx*.34,cy+look[1]*ry*.30,rx*.46,ry*.50,0,0,Math.PI*2); c.fill();
+  c.fillStyle='rgba(255,255,255,.9)';
+  c.beginPath(); c.ellipse(cx+look[0]*rx*.34-rx*.16,cy+look[1]*ry*.30-ry*.22,rx*.15,ry*.14,0,0,Math.PI*2); c.fill();
+  if(lid>0.001){ c.fillStyle=PAL.__k; c.fillRect(cx-rx,cy-ry,rx*2,ry*2*lid); }
+  c.restore();
+}
+
+// face drawn into a box (ox,oy,bw,bh) so it can shrink for reading mode
+function face(c,ox,oy,bw,bh,key,t){
+  const acc=ACC[key], br=Math.sin(t*1.1)*2.0;
+  const s=Math.min(bw/240,bh/208);
+  const cx=ox+bw/2, cy=oy+bh/2;
+  let earH=52*s, earTilt=.20, rx=27*s, ry=30*s, lid=.12, look=[0,0];
+  if(key==='listening'){ earH=60*s; earTilt=.10; rx=30*s; ry=34*s; lid=0; }
+  if(key==='speaking'){ rx=27*s; ry=28*s; }
+  if(key==='idle'){ const ph=(t%3.4)/3.4;
+    lid=(ph>.94)?Math.sin((ph-.94)/.06*Math.PI)*.95+.06:.12; }
+  ear(c,cx-34*s,oy+40*s+br,30*s,earH,-earTilt,'#8fb8d8');
+  ear(c,cx+34*s,oy+40*s+br,30*s,earH, earTilt,'#8fb8d8');
+  const ey=cy-2*s+br;
+  eye(c,cx-40*s,ey,rx,ry,lid,look,acc);
+  eye(c,cx+40*s,ey,rx,ry,lid,look,acc);
+  c.fillStyle='#ff9fae'; c.beginPath();
+  c.moveTo(cx,ey+52*s); c.lineTo(cx+9*s,ey+62*s); c.lineTo(cx-9*s,ey+62*s);
+  c.closePath(); c.fill();
+  c.strokeStyle=acc; c.lineWidth=5*s; c.lineCap='round';
+  if(key==='speaking'){
+    const amp=(6+Math.abs(Math.sin(t*9))*16)*s;
+    c.beginPath(); c.ellipse(cx,ey+90*s,20*s,amp,0,0,Math.PI*2); c.fillStyle=acc; c.fill();
+  } else if(key==='listening'){
+    c.beginPath(); c.arc(cx,ey+84*s,16*s,.15*Math.PI,.85*Math.PI); c.stroke();
+  } else {
+    c.beginPath(); c.arc(cx,ey+78*s,18*s,.18*Math.PI,.82*Math.PI); c.stroke();
+  }
+}
+
+function icon(c,x,y,kind,acc,dim){
+  c.save(); c.translate(x,y);
+  c.strokeStyle=dim?'#4a5568':acc; c.fillStyle=dim?'#4a5568':acc;
+  c.lineWidth=3; c.lineCap='round'; c.lineJoin='round';
+  if(kind==='talk'){
+    rr(c,-13,-20,26,30,12); c.stroke();
+    c.beginPath(); c.moveTo(-9,12); c.lineTo(-9,19); c.moveTo(9,12); c.lineTo(9,19);
+    c.moveTo(-15,19); c.lineTo(15,19); c.stroke();
+  } else if(kind==='repeat'){
+    c.beginPath(); c.arc(0,0,15,Math.PI*0.35,Math.PI*1.75); c.stroke();
+    c.beginPath(); c.moveTo(-14,-6); c.lineTo(-15,4); c.lineTo(-5,3); c.closePath(); c.fill();
+  } else if(kind==='vol'){
+    c.beginPath(); c.moveTo(-14,-6); c.lineTo(-6,-6); c.lineTo(2,-14);
+    c.lineTo(2,14); c.lineTo(-6,6); c.lineTo(-14,6); c.closePath(); c.fill();
+    c.beginPath(); c.arc(4,0,7,-.9,.9); c.stroke();
+    c.beginPath(); c.arc(4,0,12,-.9,.9); c.stroke();
+  } else if(kind==='stop'){
+    rr(c,-12,-12,24,24,4); c.fill();
+  } else if(kind==='left'||kind==='right'){
+    const s=kind==='left'?-1:1;
+    c.beginPath(); c.moveTo(6*s,-12); c.lineTo(-6*s,0); c.lineTo(6*s,12); c.stroke();
+  }
+  c.restore();
+}
+
+function strip(c,key,t){
+  const acc=ACC[key];
+  c.save();
+  c.fillStyle='rgba(0,0,0,.35)'; c.fillRect(0,FACE_H,W,STRIP);
+  c.strokeStyle='rgba(255,255,255,.10)'; c.lineWidth=1;
+  c.beginPath(); c.moveTo(0,FACE_H+.5); c.lineTo(W,FACE_H+.5); c.stroke();
+
+  const by=FACE_H+STRIP/2;
+  if(key==='reading'){
+    icon(c,44,by,'left',acc,false);
+    icon(c,196,by,'right',acc,false);
+    icon(c,120,by,'repeat',acc,false);
+  } else {
+    icon(c,44,by,'repeat',acc,false);
+    const mid = key==='speaking'?'stop':'talk';
+    // highlight the middle button while it is the active action
+    if(key!=='idle'){
+      c.save(); c.globalAlpha=.16; c.fillStyle=acc;
+      rr(c,80,FACE_H+6,80,STRIP-12,14); c.fill(); c.restore();
+    }
+    icon(c,120,by,mid,acc,false);
+    icon(c,196,by,'vol',acc,false);
+  }
+  c.restore();
+}
+
+function draw(t,s){
+  const {k,ctx:c}=s; PAL.__k=PAL[k];
+  bg(c,PAL[k]);
+  const g=c.createRadialGradient(W/2,H*.42,8,W/2,H*.42,W*.8);
+  g.addColorStop(0,'rgba(90,140,190,.30)'); g.addColorStop(1,'rgba(0,0,0,0)');
+  rr(c,0,0,W,H,22); c.fillStyle=g; c.fill();
+
+  c.save(); rr(c,0,0,W,H,22); c.clip();
+
+  if(k==='menu'){
+    c.fillStyle=ACC.menu; c.font='600 15px sans-serif';
+    c.fillText('Parent settings',16,30);
+    c.strokeStyle='rgba(255,255,255,.10)';
+    c.beginPath(); c.moveTo(0,42); c.lineTo(W,42); c.stroke();
+    const items=['Volume limit      70%','Brightness        60%','Mute hours        off',
+                 'Language          EN','WiFi setup','Session stats','Reset','Exit'];
+    items.forEach((it,i)=>{
+      const y=64+i*27;
+      if(i===0){ c.fillStyle='rgba(168,213,200,.14)'; c.fillRect(0,y-17,W,26); }
+      c.fillStyle=i===0?ACC.menu:'#7c8798';
+      c.font=(i===0?'600 ':'')+'12.5px ui-monospace,Menlo,monospace';
+      c.fillText(it,16,y);
+      if(i===0){ c.fillStyle=ACC.menu; c.beginPath();
+        c.moveTo(6,y-8); c.lineTo(11,y-4); c.lineTo(6,y); c.closePath(); c.fill(); }
+    });
+    c.restore(); return;
+  }
+
+  if(k==='reading'){
+    face(c,0,0,W,88,'idle',t);
+    c.fillStyle='rgba(0,0,0,.35)'; c.fillRect(0,0,W,88);
+    c.fillStyle=ACC.reading; c.font='600 14px -apple-system,sans-serif';
+    // text area is y 96..200 — five lines at 21 px. Anything longer pages.
+    const lines=['A rabbit\u2019s teeth never','stop growing. They keep','growing all through its',
+                 'life, and they wear down','from all that nibbling.'];
+    lines.forEach((L,i)=>c.fillText(L,14,106+i*21));
+    c.fillStyle='#5c6675'; c.font='11px ui-monospace,monospace';
+    c.textAlign='right'; c.fillText('2 / 3',W-14,100); c.textAlign='left';
+    strip(c,'reading',t); c.restore(); return;
+  }
+
+  if(k==='volume'){
+    face(c,0,0,W,FACE_H,'idle',t);
+    c.fillStyle='rgba(6,10,16,.72)'; c.fillRect(0,0,W,FACE_H);
+    c.fillStyle=ACC.volume; c.font='600 15px -apple-system,sans-serif';
+    c.fillText('Volume',88,76);
+    rr(c,30,96,180,26,13); c.fillStyle='rgba(255,255,255,.12)'; c.fill();
+    rr(c,30,96,126,26,13); c.fillStyle=ACC.volume; c.fill();
+    c.fillStyle=ACC.volume; c.font='600 34px -apple-system,sans-serif';
+    c.fillText('70%',88,168);
+    c.fillStyle='#8b98a8'; c.font='11.5px sans-serif';
+    c.fillText('limit 70%  \u00b7  hold bottom-right for settings',20,192);
+    strip(c,'idle',t); c.restore(); return;
+  }
+
+  face(c,0,0,W,FACE_H,k,t);
+  strip(c,k,t);
+  c.restore();
+}
+
+let t0=performance.now();
+(function loop(now){ const t=(now-t0)/1000; cards.forEach(s=>draw(t,s));
+  requestAnimationFrame(loop); })(t0);
+</script>
+</body>
+</html>

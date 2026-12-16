@@ -1,0 +1,27 @@
+# Han's AI Box — server requirements
+#
+# ---------------------------------------------------------------------------
+# REQUIRED (light, always install these):
+websockets>=12
+PyYAML>=6
+# ---------------------------------------------------------------------------
+#
+# OPTIONAL HEAVY DEPS — install only on the machine that runs the server
+# (the Mac mini M5 Pro / an x86 box — NOT the Pi Zero 2 W).  The server runs
+# fine without them using the mock backends.
+#
+#   STT (pick ONE):
+# faster-whisper>=1.0          # recommended: faster, int8 quantised
+# openai-whisper               # reference implementation
+# numpy>=1.24                  # required by both STT engines, and speeds up VAD
+#
+#   TTS:
+# piper-tts>=1.2               # `pip install piper-tts` (provides the `piper` CLI)
+#
+#   LLM:
+#   (none — the OpenAI-compatible backend uses only the standard library.
+#    Point llm.base_url at llama.cpp server / Ollama / vLLM / `hermes proxy`.)
+#
+# ---------------------------------------------------------------------------
+# To install everything real on the server box:
+#   pip install websockets PyYAML numpy faster-whisper piper-tts
