@@ -34,10 +34,13 @@ title need correcting before anyone designs to it:
   and board, not a bare driver. Confirm the module's real dimensions against
   `cad/ai_box.FCStd` before printing.
 
-**Confirmed on the physical part:** it has an **onboard volume trim-pot**. That is the
-one control the design assumed — and because it ends up sealed inside the enclosure, the
-touch interface really is the only way to change volume. Keep it that way; if you ever
-expose the pot, say so, because the touch volume HUD then becomes optional.
+**Confirmed on the physical part:** it has an **onboard volume trim-pot, and the pot is
+exposed — it comes through the enclosure and Han turns it directly.** An earlier version
+of this BOM assumed it would end up sealed inside; it does not, so drop that reasoning
+wherever it appears. The consequence is two volume controls in series, with the firmware
+unable to read the knob — see `TOUCH.md` for the rule (set it ~70% at assembly for
+clipping headroom) and the trap it creates (knob at zero = silent while the screen still
+shows a percentage).
 
 **Still true of any 8002A:** the output is **BTL — neither speaker terminal is ground.**
 Grounding either side, or bolting the speaker to a metal chassis, destroys the amp.

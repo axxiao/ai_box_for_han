@@ -6,10 +6,25 @@ touch does.
 
 ## Why this matters more than it looks
 
-**The 8002A's volume pot is sealed inside the enclosure.** Once the back plate is
-screwed down there is no way to change the volume — no knob, no dial, nothing. The
-touchscreen is the *only* volume control the device has. That alone justifies the two
-GPIOs the touch controller occupies.
+The 8002A's volume pot is **exposed** — it comes through the enclosure and Han turns it
+directly. So the touchscreen is *not* the only volume control, and an earlier version of
+this document said it was. That reasoning is dead; what replaces it is a subtler one.
+
+Two volume controls now sit in series, and **the firmware cannot read the knob**:
+
+- The **pot** is an analog attenuator on the amp's input, downstream of everything. The
+  ESP32 has no way to sense its position.
+- The **firmware volume** is a digital gain applied before the audio leaves the chip.
+
+Which means the percentage the screen shows is only *half* the truth. If Han turns the
+knob to zero, the box is silent while the UI cheerfully displays "volume 70%". That is a
+support call waiting to happen, so it is written down in the troubleshooting section
+rather than left to be rediscovered.
+
+**At assembly, set the pot to about 70% and leave it.** That gives the digital volume
+headroom, so the amp is not clipping at full scale and the firmware still has range in
+both directions. Treat the knob as a master trim Han can grab in a hurry, and the
+on-screen control as the deliberate one.
 
 ---
 
@@ -202,6 +217,18 @@ appliance; one that notices being poked is a pet.
 > it is a few lines in `display.cpp` — say the word.
 
 ---
+
+## If it misbehaves
+
+Written down because these are the ones that look like software faults and aren't.
+
+| Symptom | Almost always | What to do |
+|---|---|---|
+| **Silent, but the screen shows a volume percentage** | The amp's knob is at zero. The firmware can't read it, so it happily reports a digital volume that has no effect | Turn the knob up. This is the first thing to check, not the last |
+| **Distorted or crackly at high volume** | The pot is above the ~70% assembly setting, so the amp is clipping at full scale | Back the knob off; keep digital volume as the fine control |
+| **First tap after a blank screen does nothing** | Correct behaviour — the tap is deliberately swallowed to wake the panel, so it can't also start a recording | Tap again. Only the talk button wakes *and* acts |
+| **Touch dead entirely** | Screen may be blanked by the 3-minute energy saver, or the CST816S is in auto-sleep | Any touch should wake it; if not, that's a real fault — check `DisAutoSleep` was written at init |
+| **Hiss with no audio playing** | The 8002A is class AB with its own noise floor | Set volume to 0 on the serial console and listen — if the hiss survives, it is the amp, not the ESP32 |
 
 ## Firmware structure
 

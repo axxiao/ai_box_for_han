@@ -163,7 +163,7 @@ anything dimensional.
 | **All 13 GPIOs used** | There is no spare pin. Every "nice to have" in `BOM.md` costs a pin |
 | **Mic on the top wall** | Omnidirectional MEMS mic; top placement maximises distance from the speaker and reduces feedback |
 | **No ears** | Han is 10. The cutesy rabbit ears were cut, and the FreeCAD redraw has none either |
-| **Touchscreen is the volume control** | The 8002A's volume pot is sealed inside the enclosure. Once the back plate is on there is no other way to change volume — so the touch interface is not a luxury, it is the only control the device has |
+| **Two volume controls, deliberately** | The 8002A's pot is exposed and Han turns it directly; the firmware also applies a digital volume. They are in series and the firmware cannot read the knob — so the on-screen percentage is only half the truth, and a knob at zero means silent while the screen says otherwise. Set the pot ~70% at assembly for clipping headroom and treat it as a master trim |
 | **Persistent control strip, not hidden gestures** | Hidden gestures are bad for a child. Han should be able to *see* what he can press; the gestures are accelerators for Alex |
 | **Captive portal, not an on-screen keyboard** | A 240 × 280 screen cannot host a usable QWERTY keyboard. Phone-based setup is better for everyone |
 | **Server sends the time, no NTP** | An NTP call would leak the household's IP and wake pattern to a third party, which defeats a fully local build. The server hands over the clock on connect |
