@@ -11,10 +11,36 @@ if you want it today. Your existing parts are marked ✅.
 |---|------|-----|--------|-------|
 | 1 | ESP32-C3 WiFi Super Mini | 1 | ✅ | 13 usable GPIOs. All 13 are used by this design |
 | 2 | 1.69" touch LCD (from the duck) | 1 | ✅ | Waveshare ST7789V2 + CST816S, 240x280, 4-wire SPI + I2C |
-| 3 | 3.3 V regulator converter | 1 | ✅ ⚠️ | **See `POWER.md` — an AMS1117 will not work.** Needs buck-boost or LDO |
+| 3 | 3.3 V regulator converter | 0 | ❌ **not needed** | The Super Mini's own low-dropout LDO runs from a single 18650 — verified on hardware. An *external* AMS1117 would still not work (1.2 V dropout); see `POWER.md` |
 | 4 | INMP441 I2S MEMS mic | 1 | ✅ | L/R tied to GND = left channel |
-| 5 | 8002A amplifier module | 1 | ✅ | Analog input, BTL output. Usually has an onboard volume pot |
+| 5 | 8002A amp **+ speaker** module | 1 | ✅ | Alex's actual part: *"8002A Audio Amplifier and Speaker Module, 3W Mono, 90dB SNR, Compatible with ESP32, Arduino"*. Analog input, BTL output, **onboard volume trim-pot** (confirmed). Includes a speaker, so no separate driver is needed |
 | 6 | 18650 Li-ion cell | 1 | ✅ | Protected cells are ~69.5 mm — the enclosure assumes protected |
+
+### About the 8002A module Alex actually bought
+
+Listing title: *"8002A Audio Amplifier and Speaker Module, DAC Speaker, 3W Mono Class D
+Power Amp Board, 90dB SNR, Compatible with ESP32, Arduino"*. Three things in that
+title need correcting before anyone designs to it:
+
+- **"Class D" is wrong.** The 8002A is **class AB**. That is not pedantry — class AB
+  wastes more power as heat and gets warm at volume, so a power/thermal budget built
+  on a "class D" claim will be optimistic. `POWER.md` already budgets it as class AB;
+  keep it that way.
+- **"DAC Speaker" is marketing.** The 8002A has an **analog input** and no I2S/DAC
+  input, so the SDM → RC filter → `IN+` path is still required. Do not plan on feeding
+  it a digital stream.
+- **"and Speaker Module" is useful news.** It ships with its own speaker, so a separate
+  28 mm driver is not needed — but the enclosure then has to fit the *module's* speaker
+  and board, not a bare driver. Confirm the module's real dimensions against
+  `cad/ai_box.FCStd` before printing.
+
+**Confirmed on the physical part:** it has an **onboard volume trim-pot**. That is the
+one control the design assumed — and because it ends up sealed inside the enclosure, the
+touch interface really is the only way to change volume. Keep it that way; if you ever
+expose the pot, say so, because the touch volume HUD then becomes optional.
+
+**Still true of any 8002A:** the output is **BTL — neither speaker terminal is ground.**
+Grounding either side, or bolting the speaker to a metal chassis, destroys the amp.
 
 ---
 
@@ -22,7 +48,7 @@ if you want it today. Your existing parts are marked ✅.
 
 | Part | Qty | ~AUD | Why |
 |------|-----|------|-----|
-| **Speaker driver, 8 Ω 2 W, 28 mm** | 1 | $3-6 | You have the *amp* but not the driver. 28 mm is the largest that fits the grille |
+| **Speaker driver, 8 Ω 2 W, 28 mm** | 0 | — | **Not needed** — Alex's 8002A module ships with its own speaker. Only buy one if you separate them or the bundled driver doesn't fit |
 | **TP4056 charger module with DW01 + FS8205 protection, USB-C** | 1 | $2-4 | Charge + over-charge + over-discharge + over-current. Buy the one that *lists* DW01/FS8205 — the plain "TP4056 only" board has no over-discharge cutoff and will destroy the cell |
 | **Slide power switch, SPDT, ~13 x 7 mm body** | 1 | $1-2 | Fits the back-plate cutout. No software "off" — Han needs a physical switch |
 | **Electrolytic cap 1000 µF 10 V** | 1 | $1 | Bulk on the 3V3 rail — absorbs WiFi TX bursts |
