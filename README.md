@@ -69,15 +69,16 @@ single most likely thing to waste your weekend — see `docs/POWER.md`.
 | `docs/TOUCH.md` | **Full touch/gesture interaction spec** | ✅ complete |
 | `docs/BOM.md` | What you have, what's missing, upgrade paths | ✅ complete |
 | `docs/ASSEMBLY.md` | Build order and internal layout | ✅ complete |
-| `cad/build_enclosure.py` | **Source of truth** for the enclosure | ✅ builds, verified |
-| `cad/verify.py` | Printability + fit checks | ✅ 47/47 pass |
-| `cad/preview.py` | Headless software renderer | ✅ renders |
-| `cad/*.stl` | Body and back plate | ✅ watertight, printable |
-| `cad/han_ai_box.FCStd` | **FreeCAD document** — open and edit it | ✅ 22/22 round-trip verified |
-| `cad/han_ai_box.FCMacro` | FreeCAD macro that builds and saves the FCStd | ✅ runs headless |
-| `cad/verify_fcstd.py` | Reopens the FCStd and checks the shapes | ✅ 22/22 pass |
-| `cad/fc_export_stl.py` | Exports the FCStd shapes to STL for cross-checking | ✅ |
-| `cad/han_ai_box.scad` | OpenSCAD mirror for editing | ⚠️ not rendered — see below |
+| `cad/ai_box.FCStd` | **Source of truth** for the enclosure — edit this in FreeCAD | ✅ Alex's redraw, 115 features |
+| `cad/fc_export_stl.py` | Exports every solid in the FCStd to STL | ✅ |
+
+> The original parametric enclosure (`build_enclosure.py`, `han_ai_box.scad`,
+> `han_ai_box.FCMacro`, `han_ai_box.FCStd`, the body/back STLs, `preview.py`,
+> `verify.py`, `verify_fcstd.py`) has been **retired** — Alex redrew the box in
+> FreeCAD and `ai_box.FCStd` is now authoritative. The old files remain in git
+> history if they are ever wanted. Retirement means the enclosure currently has
+> **no mesh verifier**: `verify.py`'s 47 checks were specific to the two-part
+> body/back-plate design and do not describe this one.
 | `ui/face_states.html` | The five face states, live | ✅ renders |
 | `ui/touch_ui.html` | **The six touch screens, live** | ✅ renders |
 | `firmware/` | ESP32-C3 PlatformIO project | ⚠️ see status |
@@ -87,86 +88,67 @@ single most likely thing to waste your weekend — see `docs/POWER.md`.
 
 ## Enclosure
 
-```
-   ╭───────────────────╮
-   │  ▢ mic port       │   top wall, front-left
-   │                   │
-   │  ┌─────────────┐  │
-   │  │   display   │  │   1.69" 240x280, front face
-   │  └─────────────┘  │
-   │                   │
-   │      ◦ ◦ ◦        │   speaker grille, 19 x 2.5 mm holes
-   │     ◦ ◦ ◦ ◦       │
-   ╰───────────────────╯
-     76 x 48 x 86 mm
-```
+`cad/ai_box.FCStd` is the reference — open it rather than reading a sketch here.
 
-- **Body** — 76 × 48 × 86 mm, 47.2 cm³, ~59 g PLA. Prints back-face-down, no supports.
-- **Back plate** — 76 × 2.4 × 86 mm, ~18 g. Carries the USB-C and switch cutouts.
+- **Body** — **119.0 × 98.0 × 51.5 mm** envelope, landscape. Fits the A1 mini
+  (180 × 180 × 180) with room to spare. Measured from the feature parameters in
+  `cad/ai_box.FCStd`, not from a mesh.
+- **Internal pockets** read out of the model: an **18.5 × 70 mm** cylinder for the
+  18650 bay, a **76 × 89 mm** cavity for the display module, 2 mm side walls at
+  77 × 35 mm, and a **66 × 7.5 × 22 mm** slot that looks like the speaker opening.
+- **Two-part split** and screw positions are whatever `cad/ai_box.FCStd` does now —
+  see the note above; the old 76 × 48 × 86 body and back plate are retired.
 
-No ears. Han is 10 — the cutesy rabbit ears were cut. If you ever want them back, set
-`WITH_EARS = True` at the top of `cad/build_enclosure.py`: the ear part, its alignment
-pegs and the matching sockets in the top wall all return together, and `verify.py`
-switches its checks to match.
+⚠️ **Not yet verified as a mesh.** The envelope and pockets above come from the
+FreeCAD feature parameters. Nothing has tessellated this model, so watertightness,
+wall thickness below nozzle width, and whether the two halves actually close are all
+unproven. Run `cad/fc_export_stl.py` under `freecadcmd`, then slice it.
 
-> **A bug this caught.** The first version of this enclosure unioned the back-plate
-> screw bosses in *before* the cavity was cut, so the cavity simply erased them — the
-> back plate had nothing to screw into. The original check suite missed it because it
-> only tested the plate's holes, never the body's bosses. Running the model through
-> FreeCAD surfaced it. The bosses are now added **after** the cavity cut, anchored to
-> the floor and top wall so they are not floating islands, flush with the back opening,
-> and drilled with horizontal (Y-axis) pilot holes. `verify.py` now has four dedicated
-> checks per boss so it cannot regress.
+No ears. Han is 10 — the cutesy rabbit ears were dropped early on and the redraw has
+none either. The old `WITH_EARS` toggle in `build_enclosure.py` went with the retired
+model; if you ever want ears, they are a two-feature addition to the FCStd.
 
-Internal layout: 18650 in a vented bay at the bottom, an internal shelf above it,
-electronics deck on the shelf, display in a recessed window at the front, speaker
-behind the grille at the front-bottom, mic under the top-wall port.
+> **A bug this caught** (retired model — kept because the lesson is general). The first
+> version unioned the back-plate screw bosses in *before* the cavity was cut, so the
+> cavity simply erased them and the back plate had nothing to screw into. The check
+> suite missed it because it only tested the plate's holes, never the body's bosses.
+> Interior additions must be unioned **after** the cavity cut, anchored to a wall so
+> they are not floating islands, and pilot-drilled — in whatever model you build next,
+> including the FCStd.
 
-**Mic on top, speaker at the front-bottom** — maximum acoustic separation, which is
-what stops the box hearing itself.
+Internal layout, as read from the model: the 18650 sits in a cylindrical bay
+(18.5 × 70 mm), the display occupies a 76 × 89 mm cavity behind the front window, and
+the speaker fires through a 66 × 7.5 × 22 mm slot. Mic and amplifier placement are not
+identifiable from the feature parameters alone — open the FCStd and confirm before
+drilling or soldering anything.
 
-### Regenerating
+**Keep the mic and the speaker apart** — maximum acoustic separation is what stops the
+box hearing itself. In the retired layout they sat at opposite ends; check the FCStd
+keeps them separated rather than assuming it does.
+
+### Editing and exporting
+
+`cad/ai_box.FCStd` is the model — open it in FreeCAD, change what you need, save.
 
 ```bash
-cd /home/alex/projects/han-ai-box
-.venv/bin/python cad/build_enclosure.py   # writes the STLs
-.venv/bin/python cad/verify.py            # 47 checks, must all pass
-.venv/bin/python cad/preview.py           # writes the preview PNG
+# export every solid to STL, ready to slice
+freecadcmd cad/fc_export_stl.py cad/stl
 ```
-
-All dimensions live in the **EDIT THESE** block at the top of `build_enclosure.py`.
-Measure your actual parts and adjust — especially `CELL_L`, which differs between
-protected (69.5 mm) and unmodified (65 mm) 18650s.
 
 ### The FreeCAD document
 
-`cad/han_ai_box.FCStd` is a real FreeCAD document. Open it directly — no conversion,
-no import step. It contains two `Part::Feature` objects, `han_ai_box_body` and
-`han_ai_box_back`, as valid closed solids.
+`cad/ai_box.FCStd` opens directly in FreeCAD — no conversion, no import step. It is a
+normal Part-workbench document: 115 features, 67 solids, built from boxes, cylinders
+and boolean cuts, so every dimension is editable in the tree.
 
-It is generated by `cad/han_ai_box.FCMacro`, which is a faithful port of
-`build_enclosure.py` and runs **both** from the FreeCAD GUI (Macro → Macros → Execute)
-and headlessly under `freecadcmd`. To change a dimension, edit the PARAMETERS block in
-the macro and re-run — the document is rebuilt from scratch and re-saved each time.
+It replaced an earlier parametric Python enclosure. That model (and its macro, OpenSCAD
+mirror, STLs, previewer and two verifiers) is retired; it is still in git history if you
+ever want to compare, but edit `ai_box.FCStd` from here on.
 
-The macro was run headlessly here to produce the committed `.FCStd`, and the result was
-verified by reopening it from disk:
-
-```bash
-freecadcmd cad/verify_fcstd.py            # 22 checks on the saved document
-freecadcmd cad/fc_export_stl.py /tmp/out  # export its shapes for cross-checking
-```
-
-> **Printing from FreeCAD — one caveat.** FreeCAD's STL export tessellates the thin
-> back plate (2.4 mm with 2.8 mm holes) into a mesh with **4 degenerate triangles**,
-> which is not perfectly manifold. The solid itself is valid and closed — this is a
-> FreeCAD triangulation limitation, not a geometry error, and Bambu Studio repairs it
-> without complaint. If you want a guaranteed-clean mesh, **print the STLs in `cad/`**
-> (produced by manifold3d, verified watertight) and use the FCStd for editing.
-
-**Keeping the three models in sync.** `build_enclosure.py` is the source of truth.
-`han_ai_box.FCMacro` and `han_ai_box.scad` are hand-maintained mirrors — if you change
-a dimension, change it in all three and re-run `verify.py` and `verify_fcstd.py`.
+⚠️ **Export, then check the mesh.** FreeCAD's tessellation is coarser than a CAD
+kernel's and can emit a few degenerate triangles on thin walls — Bambu Studio repairs
+those silently, but verify the triangle count and volume before trusting a mesh for
+anything dimensional.
 
 ---
 
@@ -217,14 +199,16 @@ Full detail in `docs/TOUCH.md`; live mockups in `ui/touch_ui.html`.
 
 **Verified by actually running it:**
 
-- **Enclosure** — 47/47 checks pass (`cad/verify.py`), both STLs watertight, correct
-  volume, fit the A1 mini, holes confirmed open by point containment, and a rendered
-  preview inspected visually
-- **FreeCAD document** — `cad/han_ai_box.FCStd` was generated with real FreeCAD 0.21.2
-  (run headlessly via `freecadcmd`), then **reopened from disk and checked**: 22/22 pass.
-  Both shapes come back as valid, closed `Solid`s with volumes matching the Python build
-  to **0.09%**. The full 47-check suite was then run against STLs *exported from the
-  FCStd*, which proves the FreeCAD document is the **same part**, not merely a similar one
+- **Enclosure** — ❌ **not verified.** `cad/ai_box.FCStd` is Alex's FreeCAD redraw and
+  is the source of truth, but it has not been tessellated, so printability is unproven.
+  The retired parametric model's 47/47 checks and watertight STLs no longer apply to it.
+- **Enclosure dimensions** — read from the FCStd feature parameters (119 × 98 × 51.5 mm,
+  115 features, 67 solids), which is exact for the parameters but says nothing about
+  whether the resulting solid is manifold.
+- **FreeCAD document** — ⚠️ the *retired* `cad/han_ai_box.FCStd` was generated with real
+  FreeCAD 0.21.2 and reopened from disk to check (22/22). That proof belonged to the old
+  model and does not transfer to `ai_box.FCStd`, which was drawn in the GUI and has not
+  been round-trip checked or meshed here.
 - **Server** — **36/36 unit tests OK and 35/35 self-test checks pass**, re-run
   independently by me after the touch work, not just reported by the author. The
   self-test drives full sessions, a barge-in turn, `repeat`, `cancel` and the `time`

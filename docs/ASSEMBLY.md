@@ -28,6 +28,12 @@ of the body. +X = right, +Y = back, +Z = up.
         y=0                    y=48
 ```
 
+> ⚠️ **SUPERSEDED — do not build to these numbers.** The diagram above and the table
+> below describe the **retired** parametric enclosure (76 × 48 × 86 mm, portrait). The
+> current enclosure is Alex's `cad/ai_box.FCStd` (119 × 98 × 51.5 mm, landscape), and
+> its internal coordinates have not been mapped into this document yet. The build
+> *order* and the assembly reasoning further down still apply; the coordinates do not.
+
 | Feature | Position |
 |---|---|
 | Speaker driver (28 mm) | centre x=38, z=22, sits at y 2.4-7.4 |
